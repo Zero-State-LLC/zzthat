@@ -1,14 +1,23 @@
 # zzThat board
 
-Readable copy of the work state on 2026-10-18. The live board is the [zzThat project](https://github.com/orgs/Zero-State-LLC/projects/25). This file does not move those cards. Counts below were checked against `gh issue list` on that date.
+Readable copy of the work state on 2026-10-18. Open issues were listed again the same evening: still 12 open, the same set. The live board is the [zzThat project](https://github.com/orgs/Zero-State-LLC/projects/25). This file does not move those cards.
 
-Now 4. Blocked 3. Backlog 9. Done 6.
+Now 3. Blocked 2. Backlog 9. Done 7.
+
+## Open, not merged
+
+These are not on `main`. Do not cite them as shipped.
+
+| PR | Head | State |
+|---|---|---|
+| [#102](https://github.com/Zero-State-LLC/zzthat/pull/102) | `d4b4cde1063b2d98633624498e5de8c8af801da5` | Review required. Line-span fallback. Not a qualification receipt. Not the 30/720 bench. |
+| [#103](https://github.com/Zero-State-LLC/zzthat/pull/103) | `dd9c65d0a8a3ffbb1e978fa59195e47526f6b16c` | Review required. Spec text waiting on zzThis #189. Prabu P-1 through P-7 are not adopted. |
+| [#100](https://github.com/Zero-State-LLC/zzthat/pull/100) | `2211671f928995263739b07360831acd469e5742` | Behind `main`. Font recommendation, not a decision. |
 
 ## Now
 
 | Item | Residual |
 |---|---|
-| [#96](https://github.com/Zero-State-LLC/zzthat/pull/96) hyphen-box placement | Open. Not merged. Places a `zz` Vision already read when hyphen boxes are missing. Does not rewrite `22` to `zz`. |
 | [#24](https://github.com/Zero-State-LLC/zzthat/issues/24) TG3 capture | Grammar and both adapters are built. The qualification receipt (T028) and the promotion decision (T029) are not. |
 | [#26](https://github.com/Zero-State-LLC/zzthat/issues/26) TG5 scan | Typed resolve is built. The camera handoff (T040) and a qualification receipt are not. |
 | [#48](https://github.com/Zero-State-LLC/zzthat/issues/48) Vision OCR on the macOS runner | Open bug. A green local `swift test` is not that runner. |
@@ -19,7 +28,10 @@ Now 4. Blocked 3. Backlog 9. Done 6.
 |---|---|
 | T028 ZZ-OCR-QUAL-001 receipt | No frozen corpus manifest, no private runner, and the upstream evaluate stage does not run the camera. A `zz-qual quick` row is not that receipt. |
 | Phone smoke of the rendered code | `ZZCoreTests` has no host app, so `xcodebuild test` on a paired iPhone cannot run. A Mac `swift test` is not a phone receipt. |
-| Merge of [#96](https://github.com/Zero-State-LLC/zzthat/pull/96) | `main` requires `build`, `checks`, and `android`, plus one independent approval. Admins are not exempt. The branch is one commit behind `631585d`. |
+
+## Synthetic bench, not a receipt
+
+Recorded in [docs/xtech-emulated/summary.md](docs/xtech-emulated/summary.md). Font renders on a flat white field, not handwriting. Apple Vision on this Mac, `zz-qual` from `21aeba8`: exact 30/720, wrong-link 0. ML Kit on emulator-5554: exact 0/720, wrong-link 0. Check-word simulation: wrong-link 0/9595. These numbers are not T028.
 
 ## Backlog
 
@@ -43,6 +55,7 @@ Merged or closed completed. Not a release.
 
 | Item | Evidence |
 |---|---|
+| Hyphen-box alignment | [#96](https://github.com/Zero-State-LLC/zzthat/pull/96), merge `bb54882bf67c012cf470d7c365e82d0dec4ec0cd`. Places a `zz` Vision already read when hyphen boxes are missing. Does not rewrite `22` to `zz`. The synthetic bench was scored on `21aeba8`, before this merge. |
 | Qualification harness | [#94](https://github.com/Zero-State-LLC/zzthat/pull/94). `zz-qual` and `scripts/qual-android.sh`. Not a receipt. |
 | End-to-end at the pin | [#95](https://github.com/Zero-State-LLC/zzthat/pull/95), on `main` before the alert-snapshot merge. |
 | Alert snapshots | [#92](https://github.com/Zero-State-LLC/zzthat/pull/92), `main` at `631585d`. |

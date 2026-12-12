@@ -70,21 +70,35 @@ public struct VisionRecognitionAdapter: RecognitionAdapter {
             guard let top = observation.topCandidates(1).first else { continue }
             let scalars = Array(top.string.unicodeScalars).map(Scanner.rule1)
             let tokens = Scanner.tokenize(scalars).filter { !$0.isEmpty }
-            guard tokens.contains(where: \.isMarker) else { continue }
+            let hasMark = tokens.contains { token in
+                token.isMarker || MarkerConfusion.isTolerantWholeToken(Scanner.lowerText(scalars, token.start, token.end))
+            }
+            guard hasMark else { continue }
             let characters = Self.characterBoxes(for: observation, scalars: scalars, rectangles: rectangles)
             let angle = Self.angleDegrees(observation, characters: characters, width: width, height: height)
-            for (index, token) in tokens.enumerated() where token.isMarker {
-                // The zz of a zz@ opener is the mark; what follows the @ is payload.
-                let markEnd = token.isOpener ? token.coreStart + 2 : token.coreEnd
-                guard let quad = Self.quad(token.coreStart..<markEnd, scalars: scalars, characters: characters,
-                                           text: top) else {
-                    // A mark the engine cannot place could hide a competing
-                    // pair, so the whole frame fails closed.
+            for (index, token) in tokens.enumerated() {
+                let glyph: MarkerGlyph
+                let raw: String
+                let range: Range<Int>
+                if token.isMarker {
+                    glyph = .exact
+                    raw = token.isCircled ? "(zz)" : "zz"
+                    let markEnd = token.isOpener ? token.coreStart + 2 : token.coreEnd
+                    range = token.coreStart..<markEnd
+                } else {
+                    let whole = Scanner.lowerText(scalars, token.start, token.end)
+                    guard MarkerConfusion.isTolerantWholeToken(whole) else { continue }
+                    glyph = .tolerant
+                    raw = whole
+                    range = token.start..<token.end
+                }
+                guard let quad = Self.quad(range, scalars: scalars, characters: characters, text: top) else {
                     throw RecognitionFailure.unlocalizedMarker
                 }
                 markers.append(MarkerObservation(quad: quad, baselineAngleDegrees: angle,
                                                  inkBefore: index > 0,
-                                                 inkAfter: index < tokens.count - 1 || token.hasContentAfterAt))
+                                                 inkAfter: index < tokens.count - 1 || token.hasContentAfterAt,
+                                                 glyph: glyph, rawToken: raw))
             }
         }
         return markers
@@ -99,6 +113,67 @@ public struct VisionRecognitionAdapter: RecognitionAdapter {
         }
         // Vision gives one top reading per line, so one ROI gives one hypothesis.
         return lines.isEmpty ? [] : [PayloadHypothesis(lines: lines)]
+    }
+
+    /// The payload scalars strictly between the two `zz` marks that bound the
+    /// ROI. One box per non-space scalar is required. A letter-count match is
+    /// not this case, and a missing mark is not inferred.
+    static func payloadSpan(scalars: [Unicode.Scalar], centers: [CGPoint], roi: ROIGeometry) -> String? {
+        let nonSpace = scalars.indices.filter { scalars[$0] != " " }
+        guard centers.count == nonSpace.count, !centers.isEmpty else { return nil }
+        let tokens = Scanner.tokenize(scalars).filter(\.isMarker)
+        guard tokens.count >= 2 else { return nil }
+        let axis = CGPoint(x: cos(roi.angleRadians), y: sin(roi.angleRadians))
+        let normal = CGPoint(x: -axis.y, y: axis.x)
+        func project(_ point: CGPoint) -> Double { point.x * axis.x + point.y * axis.y }
+        func across(_ point: CGPoint) -> Double {
+            (point.x - roi.centerX) * normal.x + (point.y - roi.centerY) * normal.y
+        }
+        let roiStart = project(CGPoint(x: roi.centerX, y: roi.centerY)) - roi.width / 2
+        func center(_ token: Scanner.Token) -> CGPoint? {
+            let ordinals = (token.coreStart..<token.coreEnd).compactMap { nonSpace.firstIndex(of: $0) }
+            guard ordinals.count == token.coreEnd - token.coreStart else { return nil }
+            let points = ordinals.map { centers[$0] }
+            return CGPoint(x: points.map(\.x).reduce(0, +) / Double(points.count),
+                           y: points.map(\.y).reduce(0, +) / Double(points.count))
+        }
+        let placed = tokens.compactMap { token -> (Scanner.Token, Double)? in
+            guard let point = center(token), abs(across(point)) <= roi.height else { return nil }
+            return (token, project(point))
+        }
+        let roiEnd = roiStart + roi.width
+        guard let opening = placed.filter({ $0.1 < roiStart }).max(by: { $0.1 < $1.1 }),
+              let closing = placed.filter({ $0.1 > roiEnd }).min(by: { $0.1 < $1.1 }),
+              opening.0.coreEnd <= closing.0.coreStart else { return nil }
+        let span = Array(scalars[opening.0.coreEnd..<closing.0.coreStart])
+        guard span.contains(where: { $0 != " " && !Scanner.isHyphen($0) }) else { return nil }
+        return String(String.UnicodeScalarView(span))
+    }
+
+    static func lineSpanNow(_ image: CaptureImage, roi: ROIGeometry) throws -> PayloadHypothesis? {
+        let cgImage = try Self.cgImage(image)
+        let (observations, rectangles) = try Self.recognizeWithCharacters(cgImage)
+        let width = Double(image.pixelWidth), height = Double(image.pixelHeight)
+        for observation in observations {
+            guard let top = observation.topCandidates(1).first else { continue }
+            let scalars = Array(top.string.unicodeScalars).map(Scanner.rule1)
+            let nonSpace = scalars.indices.filter { scalars[$0] != " " }
+            let characters = Self.characterBoxes(for: observation, scalars: scalars, rectangles: rectangles)
+            guard let characters, let indexes = Self.boxedScalarIndexes(scalars, boxCount: characters.count),
+                  indexes == nonSpace else { continue }
+            let centers = indexes.map { ordinal -> CGPoint in
+                let box = characters[nonSpace.firstIndex(of: ordinal)!].boundingBox
+                return CGPoint(x: box.midX * width, y: (1 - box.midY) * height)
+            }
+            guard let text = Self.payloadSpan(scalars: scalars, centers: centers, roi: roi) else { continue }
+            return PayloadHypothesis(lines: [PayloadLine(text: text, confidence: Double(top.confidence),
+                                                          cropBox: CGRect(x: 0, y: 0, width: 1, height: 1))])
+        }
+        return nil
+    }
+
+    public func lineSpan(in image: CaptureImage, roi: ROIGeometry) async throws -> PayloadHypothesis? {
+        try await Self.run { try Self.lineSpanNow(image, roi: roi) }
     }
 
     // MARK: Vision
@@ -123,9 +198,11 @@ public struct VisionRecognitionAdapter: RecognitionAdapter {
         return (text.results ?? [], rectangles.results ?? [])
     }
 
-    /// One character box per non-space character of the line, in reading
-    /// order, or nil when the detected characters do not line up one to one
-    /// with the recognized ones.
+    /// One character box per boxed scalar of the line, in reading order, or
+    /// nil when the detected characters do not line up. A hyphen is a
+    /// separator, not marker ink, and Vision often returns no box for one.
+    /// A count that matches neither the non-space scalars nor the letters
+    /// is unaligned, and the frame fails closed.
     static func characterBoxes(for line: VNRecognizedTextObservation, scalars: [Unicode.Scalar],
                                rectangles: [VNTextObservation]) -> [VNRectangleObservation]? {
         let lineBox = line.boundingBox
@@ -137,7 +214,19 @@ public struct VisionRecognitionAdapter: RecognitionAdapter {
         let sorted = boxes.sorted {
             ($0.boundingBox.midX * dx + $0.boundingBox.midY * dy) < ($1.boundingBox.midX * dx + $1.boundingBox.midY * dy)
         }
-        return sorted.count == scalars.filter({ $0 != " " }).count ? sorted : nil
+        return boxedScalarIndexes(scalars, boxCount: sorted.count) == nil ? nil : sorted
+    }
+
+    /// Scalar indexes that own a character box, in reading order. The first
+    /// match is one box per non-space scalar. The second is one box per
+    /// letter, which is the measured case of a hyphenated line whose hyphens
+    /// have no boxes. Any other count is unaligned.
+    static func boxedScalarIndexes(_ scalars: [Unicode.Scalar], boxCount: Int) -> [Int]? {
+        let nonSpace = scalars.indices.filter { scalars[$0] != " " }
+        if boxCount == nonSpace.count { return Array(nonSpace) }
+        let letters = nonSpace.filter { !Scanner.isHyphen(scalars[$0]) }
+        if boxCount == letters.count { return Array(letters) }
+        return nil
     }
 
     /// The mark's quad, top left first, normalized over the upright image
@@ -148,9 +237,9 @@ public struct VisionRecognitionAdapter: RecognitionAdapter {
             NormalizedPoint(x: min(max(Double(p.x), 0), 1), y: min(max(1 - Double(p.y), 0), 1))
         }
         if let characters {
-            // The ordinal of each character among the non-space ones.
-            let ordinals = range.map { offset in scalars[..<offset].filter { $0 != " " }.count }
-            guard let first = ordinals.first, let last = ordinals.last, last < characters.count else { return nil }
+            guard let indexes = Self.boxedScalarIndexes(scalars, boxCount: characters.count) else { return nil }
+            let ordinals = range.compactMap { indexes.firstIndex(of: $0) }
+            guard ordinals.count == range.count, let first = ordinals.first, let last = ordinals.last else { return nil }
             let a = characters[first], b = characters[last]
             return [a.topLeft, b.topRight, b.bottomRight, a.bottomLeft].map(point)
         }
