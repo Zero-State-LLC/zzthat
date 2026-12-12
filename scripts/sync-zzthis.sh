@@ -12,7 +12,7 @@
 #   3. Generate Localizable.xcstrings, InfoPlist.xcstrings, and strings.xml from
 #      design/copy.json (runtime.md, Localization), and write the camera purpose
 #      into apps/ios/project.yml when that file exists.
-#   4. Write the sha to contracts/ZZTHIS-API-PIN and apps/DESIGN-PIN.
+#   4. Write the sha to contracts/ZZTHIS-API-PIN, the one pin file.
 #   5. Replace the old sha with the new one in the docs that state the pin.
 #
 # --allow-missing tolerates the paths that arrive with the zzThis build
@@ -404,12 +404,10 @@ else
   echo "  skipped $ios_project: not created yet"
 fi
 
-# Step 4: the one pin, in both pin files.
+# Step 4: the one pin file.
 echo "step 4: pin $sha"
 printf '%s\n' "$sha" > "$pin_file"
-printf '%s\n' "$sha" > apps/DESIGN-PIN
 echo "  $pin_file"
-echo "  apps/DESIGN-PIN"
 
 # Step 5: the docs that state the current pin.
 echo "step 5: docs ($old_sha -> $sha)"

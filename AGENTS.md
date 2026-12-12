@@ -8,7 +8,15 @@ Harness adapters only point here.
 
 Specs live in [`specs/`](specs/). The build contract is [`specs/001-zzthat-apps/runtime.md`](specs/001-zzthat-apps/runtime.md).
 Read [`specs/001-zzthat-apps/design.md`](specs/001-zzthat-apps/design.md) before any visual work.
-Spec before code: change the spec (and get Danny's accept for anything non-trivial), then the app source to match.
+Spec before code: change the spec, then the app source to match, in the same PR.
+
+## Workflow
+
+Agents work without waiting for an accept, following the zzThis agent workflow
+(`docs/agents/README.md` in zzThis): one vertical slice per iteration, test first,
+the CI checks below green, one commit, a PR with summary, evidence and merge risk.
+A human merges. Mark each issue AFK (an agent can finish it) or HITL (it waits for a
+named person). HITL: store submission, spend, production credentials, legal (Danny).
 
 ## Commands
 
@@ -57,4 +65,4 @@ Keep this file short (about 80 lines; hard ceiling 12 KB).
 
 ## Upstream scope control
 
-zzThis is the product-scope authority. Before turning a new upstream idea into native-app work, verify its capability bundle and target release at the pinned zzThis commit. Only ACTIVE bundles create implementation work. QUEUED, SHADOW, and RESEARCH items may be documented or accommodated by a non-behavioral interface only when doing so does not expand the current release. Do not infer implementation authority from marketing copy, a future-looking spec paragraph, or a Michael note by itself. After an upstream bundle is promoted, advance the zzThis pin through the normal sync flow before implementing it here.
+zzThis is the product-scope authority. Before turning a new upstream idea into native-app work, verify its capability bundle and target release at the pinned zzThis commit. Only ACTIVE bundles create implementation work; a zzThis PRD written at the operator's direction (zzThis `specs/SCOPE-GOVERNANCE.md`) makes its scope ACTIVE. QUEUED, SHADOW, and RESEARCH items may be documented or accommodated by a non-behavioral interface only when doing so does not expand the current release. Do not infer implementation authority from marketing copy, a future-looking spec paragraph, or a Michael note by itself. After an upstream bundle is promoted, advance the zzThis pin through the normal sync flow before implementing it here.
