@@ -39,8 +39,8 @@ Vision returns no character box for a hyphen. A hyphenated line can therefore ha
 ## Cheapest real-device test
 
 1. Take the 60 codes from the bench and print each one in all three fonts (IBM Plex Mono, Atkinson Hyperlegible Mono, OCR-B) at two sizes, on plain paper. That is 360 code lines, so it needs a few pages, not one.
-2. Photograph the pages with Danny's iPhone in two kinds of light, such as daylight by a window and indoor lamp light.
-3. Run `zz-qual quick` on a Mac over those photos with each code's expected text. This uses the shipped `CapturePipeline` and Vision adapter.
+2. Photograph with Danny's iPhone in two kinds of light, such as daylight by a window and indoor lamp light. Do not photograph a whole page. Each code has two terminal markers, and both shipped capture configs reject the whole frame, with no payload read, when it has more than 8 markers (`CaptureConfiguration.current` on iOS, `CaptureConfig.DEFAULT` on Android; each also caps pairs at 4). `zz-qual quick` treats each photo as one frame, so crop or frame each code on its own, or include at most 4 codes in a photo only when that photo stays inside the pair cap too.
+3. Run `zz-qual quick` on a Mac over those photos. The truth file is `file,code`, and a photo's row lists only the codes in that frame, separated by spaces. This uses the shipped `CapturePipeline` and Vision adapter.
 4. Run `scripts/qual-android.sh quick` over the same photos.
 
 Android is only partly covered. Danny has no Android phone, so the ML Kit run is on an emulator: the photos are real, the reader is emulated, and the camera path is not tested. Like the bench, the result of this test is not a T028 receipt.
